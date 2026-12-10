@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bad Piggies</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;width:100%;overflow:hidden;background:#231f20}
+  /* the Unity canvas is absolutely positioned to the viewport, not the 960x600 box the stock page used */
+  #game{position:fixed;inset:0;width:100%;height:100%}
+  #game canvas{display:block;width:100%!important;height:100%!important}
+
+  #boot{
+    position:fixed;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;gap:16px;
+    background:#231f20;color:#e8f0dd;
+    font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    transition:opacity .45s ease;pointer-events:none;
+  }
+  #boot.gone{opacity:0}
+  #boot .bar{width:190px;height:6px;border-radius:99px;background:#3a3436;overflow:hidden}
+  #boot .fill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#8ec735,#6ba522);transition:width .3s ease}
+  #boot .lbl{color:#9a9a92;font-size:12.5px;letter-spacing:.02em}
+  #boot.failed{pointer-events:auto}
+  #boot.failed a{
+    background:#8ec735;color:#101708;font-weight:600;padding:10px 20px;
+    border-radius:9px;text-decoration:none;font-size:13.5px;
+  }
+</style>
+</head>
+<body>
+
+<div id="game"></div>
+
+<div id="boot">
+  <div class="bar"><div class="fill" id="fill"></div></div>
+  <div class="lbl" id="lbl">Loading Bad Piggies… 0%</div>
+</div>
+
+<script src="https://zeeebrooo.github.io/bad-piggies-web/Build/UnityLoader.js"></script>
+<script>
+(function () {
+  var BASE = 'https://zeeebrooo.github.io/bad-piggies-web';
+  var boot = document.getElementById('boot');
+  var fill = document.getElementById('fill');
+  var lbl  = document.getElementById('lbl');
+  var done = false;
+
+  function fail(msg) {
+    if (done) return;
+    boot.classList.add('failed');
+    boot.innerHTML = '<div class="lbl" style="max-width:44ch;text-align:center">' + msg + '</div>' +
+      '<a href="' + BASE + '/" target="_blank" rel="noopener">Open the game in a new tab ↗</a>';
+  }
+
+  // loader calls this as onProgress(gameInstance, progress) with progress in 0..1
+  function onProgress(game, progress) {
+    if (typeof progress !== 'number') progress = (game && game.Progress) || 0;
+    var p = Math.round(progress * 100);
+    if (p > 0) {
+      fill.style.width = Math.min(p, 100) + '%';
+      lbl.textContent = 'Loading Bad Piggies… ' + Math.min(p, 100) + '%';
+    }
+    if (p >= 100) {
+      done = true;
+      setTimeout(function () { boot.classList.add('gone'); }, 250);
+    }
+  }
+
+  // absolute URLs: the loader would otherwise resolve against the script's own host
+  var cfg = {
+    dataUrl:          BASE + '/Build/Bad%20Piggies.data.unityweb',
+    wasmCodeUrl:      BASE + '/Build/Bad%20Piggies.wasm.code.unityweb',
+    wasmFrameworkUrl: BASE + '/Build/Bad%20Piggies.wasm.framework.unityweb'
+  };
+
+  try {
+    UnityLoader.instantiate('game', BASE + '/Build/Bad%20Piggies.json', {
+      onProgress: onProgress,
+      Module: cfg
+    });
+  } catch (e) {
+    fail('The player could not start (' + e.message + ').');
+    return;
+  }
+
+  // keep the canvas pinned to the viewport on resize / rotation
+  function fit() {
+    var c = document.querySelector('#game canvas');
+    if (c) { c.style.width = '100%'; c.style.height = '100%'; }
+  }
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', function () { setTimeout(fit, 300); });
+
+  // nothing downloaded after 25s -> the CDN or the build host is unreachable
+  setTimeout(function () {
+    if (!done && fill.style.width === '0%') {
+      fail('Still nothing after 25 seconds — the build host is probably unreachable or blocked.');
+    }
+  }, 25000);
+
+  // audio needs a gesture; nudge the piggy's soundtrack awake on first tap
+  document.addEventListener('pointerdown', function () {
+    document.querySelectorAll('canvas').forEach(function (c) { try { c.focus(); } catch (e) {} });
+  }, { once: true });
+})();
+</script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a67bbca479d1946a',t:'MTc5NjkwMDMzMg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a67bbca479d1946a',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
