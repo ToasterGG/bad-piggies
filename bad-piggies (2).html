@@ -47,8 +47,14 @@ height:screen.height?screen.height:0,browser:i,browserVersion:s,mobile:l,os:u,os
 
 <script>
 (function () {
-  var UNITY = 'https://zeeebrooo.github.io/bad-piggies-web';
+  /* Mirrors, in order of preference. jsDelivr first: it is a CDN most school filters and
+     content blockers allow, while *.github.io is very commonly blocked outright. */
+  var MIRRORS = [
+    'https://cdn.jsdelivr.net/gh/zeeebrooo/bad-piggies-web@main',
+    'https://zeeebrooo.github.io/bad-piggies-web'
+  ];
   var FLASH = 'https://arcade.chipmunk.land/bp-flash-2018/';
+  var UNITY = MIRRORS[0];
 
   var boot  = document.getElementById('boot');
   var fill  = document.getElementById('fill');
@@ -78,7 +84,9 @@ height:screen.height?screen.height:0,browser:i,browserVersion:s,mobile:l,os:u,os
 
   /* The Unity build asks WebAssembly for a 256 MB heap and iOS refuses it: the canvas
      appears, grey and empty, and nothing ever draws. Flash has no such limit. */
-  if (iOS) { useFlash('Tap play to start.'); return; }
+  /* iOS: build sizes vary, so try Unity first (the platform does run Unity WebGL) and let
+     the preflight/stall guards drop to Flash if this particular build will not start. */
+
 
   if (typeof UnityLoader === 'undefined' || !UnityLoader.instantiate) { useFlash(); return; }
 
@@ -112,24 +120,52 @@ height:screen.height?screen.height:0,browser:i,browserVersion:s,mobile:l,os:u,os
     }
   }
 
-  try {
-    UnityLoader.instantiate('game', UNITY + '/Build/Bad%20Piggies.json', {
-      onProgress: onProgress,
-      Module: {
-        dataUrl:          UNITY + '/Build/Bad%20Piggies.data.unityweb',
-        wasmCodeUrl:      UNITY + '/Build/Bad%20Piggies.wasm.code.unityweb',
-        wasmFrameworkUrl: UNITY + '/Build/Bad%20Piggies.wasm.framework.unityweb',
-        cacheControl:     null
-      }
-    });
-  } catch (e) { useFlash(); return; }
+  function build(base) {
+    return {
+      url: base + '/Build/Bad%20Piggies.json',
+      dataUrl: base + '/Build/Bad%20Piggies.data.unityweb',
+      wasmCodeUrl: base + '/Build/Bad%20Piggies.wasm.code.unityweb',
+      wasmFrameworkUrl: base + '/Build/Bad%20Piggies.wasm.framework.unityweb'
+    };
+  }
 
+  /* Pick the first mirror that actually answers, so a blocked host costs one failed
+     request instead of a blank canvas. */
+  function preflight(i) {
+    if (i >= MIRRORS.length) { useFlash('Could not reach the game files. Tap to try the Flash version.'); return; }
+    var base = MIRRORS[i];
+    var probe = build(base).url;
+    lbl.textContent = 'Connecting\u2026';
+    fetch(probe, { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r; })
+      .then(function () { run(base); })
+      .catch(function () { preflight(i + 1); });
+  }
+
+  function run(base) {
+    var b = build(base);
+    lbl.textContent = 'Loading Bad Piggies\u2026 0%';
+    try {
+      UnityLoader.instantiate('game', b.url, {
+        onProgress: onProgress,
+        Module: {
+          dataUrl:          b.dataUrl,
+          wasmCodeUrl:      b.wasmCodeUrl,
+          wasmFrameworkUrl: b.wasmFrameworkUrl,
+          cacheControl:     null   /* Unity's IndexedDB cache is unreliable on iOS */
+        }
+      });
+    } catch (e) { useFlash(); }
+  }
+
+  preflight(0);
+
+  /* a stalled build (host unreachable mid-download) still falls back */
   var t0 = Date.now();
   var watch = setInterval(function () {
     if (done || onFlash) { clearInterval(watch); return; }
-    if (window.__bpErr) { clearInterval(watch); useFlash('Switching to the Flash version\u2026'); return; }
-    if (parseFloat(fill.style.width) > 0) { clearInterval(watch); return; }
-    if (Date.now() - t0 > 35000) { clearInterval(watch); useFlash('Switching to the Flash version\u2026'); }
+    if (parseFloat(fill.style.width) > 0) { t0 = Date.now(); return; }
+    if (Date.now() - t0 > 30000) { clearInterval(watch); useFlash('Switching to the Flash version\u2026'); }
   }, 600);
 
   function fit() {
@@ -139,5 +175,5 @@ height:screen.height?screen.height:0,browser:i,browserVersion:s,mobile:l,os:u,os
   window.addEventListener('resize', fit);
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a68362e71b971260',t:'MTc5Njk4MDU0Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a68362e71b971260',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6837d788a11fc4d',t:'MTc5Njk4MTYzMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6837d788a11fc4d',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
